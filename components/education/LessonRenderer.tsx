@@ -22,21 +22,20 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   const styleConfig = EDUCATION_STYLES[styleId];
 
   // Helper classes based on mode
-  // For PDF: Use block layout instead of flex to ensure standard browser pagination works correctly.
-  // We use break-before-page on specific sections to control flow.
+  // For PDF: Use 'w-full' and allow auto height. 'break-inside-avoid' handled on children.
   const containerClass = isPdfExport 
-    ? "w-[210mm] min-h-[297mm] bg-white text-black p-0 mx-auto relative block print:block print:overflow-visible" 
+    ? "w-full bg-white text-black p-0 mx-auto block" 
     : "w-[800px] min-h-[1100px] bg-white text-black mx-auto shadow-xl relative flex flex-col";
 
-  const headerPadding = isPdfExport ? "pt-8 pb-6 px-14" : "pt-16 pb-10 px-14";
-  const contentPadding = isPdfExport ? "px-14 pb-12" : "px-14 pb-20";
+  // PDF padding relies more on the @page margin in CSS, but we keep some internal spacing
+  const headerPadding = isPdfExport ? "pt-0 pb-6" : "pt-16 pb-10 px-14";
+  const contentPadding = isPdfExport ? "pb-4" : "px-14 pb-20";
   const imageMargin = isPdfExport ? "mb-6" : "mb-14";
-  const titleSize = isPdfExport ? "text-3xl mb-4" : "text-5xl mb-8";
-  const textSize = isPdfExport ? "text-[15px] leading-7" : "text-[17px] leading-8";
-  const blockMargin = isPdfExport ? "my-4" : "my-8";
-  const paddingStandard = isPdfExport ? "p-4" : "p-6";
+  const titleSize = isPdfExport ? "text-2xl mb-2" : "text-5xl mb-8";
+  const textSize = isPdfExport ? "text-[13px] leading-6" : "text-[17px] leading-8";
+  const blockMargin = isPdfExport ? "my-3" : "my-8";
+  const paddingStandard = isPdfExport ? "p-3" : "p-6";
 
-  // Content wrapper styles
   const contentWrapperClass = isPdfExport 
     ? `block ${contentPadding}` 
     : `flex-1 flex flex-col ${contentPadding}`;
@@ -44,7 +43,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   return (
     <div className={containerClass}>
       {/* Header */}
-      <header className={`${headerPadding} flex flex-col items-center text-center border-b border-slate-100`}>
+      <header className={`${headerPadding} flex flex-col items-center text-center border-b border-slate-100 break-inside-avoid`}>
         <div className="text-[11px] font-bold tracking-[0.25em] text-slate-400 uppercase mb-4">
           {moduleTitle} • Section {sectionNumber}
         </div>
@@ -66,7 +65,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
         <div className={`w-full rounded-xl overflow-hidden bg-slate-50 border border-slate-100 shadow-sm group relative ${imageMargin} break-inside-avoid`}>
             {data.generatedImageUrl ? (
                 <>
-                    <div className={`${isPdfExport ? 'max-h-[280px] p-8' : 'max-h-[500px] p-12'} flex items-center justify-center bg-white`}>
+                    <div className={`${isPdfExport ? 'max-h-[220px] p-4' : 'max-h-[500px] p-12'} flex items-center justify-center bg-white`}>
                         <img 
                             src={data.generatedImageUrl} 
                             alt={data.visual_prompt} 
@@ -90,7 +89,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
         {/* Content Blocks */}
         <div className="space-y-4">
             {data.content_blocks.map((block, idx) => (
-                <div key={idx}>
+                <div key={idx} className="break-inside-avoid">
                     {block.block_type === 'theory' && (
                         <div className={`text-gray-900 text-left font-serif ${textSize}`}>
                             <ReactMarkdown>{block.content}</ReactMarkdown>
@@ -98,7 +97,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
                     )}
                     
                     {block.block_type === 'example' && (
-                        <div className={`break-inside-avoid rounded-xl bg-blue-50/50 border border-blue-100 overflow-hidden shadow-sm ${blockMargin}`}>
+                        <div className={`rounded-xl bg-blue-50/50 border border-blue-100 overflow-hidden shadow-sm ${blockMargin}`}>
                             <div className={`bg-blue-100/50 flex items-center gap-2 border-b border-blue-100 ${isPdfExport ? 'px-4 py-2' : 'px-6 py-3'}`}>
                                 <div className="bg-blue-500 text-white p-1 rounded-md">
                                     <Lightbulb className="w-3 h-3" />
@@ -112,7 +111,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
                     )}
 
                     {block.block_type === 'historical_context' && (
-                        <div className={`break-inside-avoid rounded-xl bg-amber-50 border border-amber-100 overflow-hidden shadow-sm ${blockMargin} p-6 relative`}>
+                        <div className={`rounded-xl bg-amber-50 border border-amber-100 overflow-hidden shadow-sm ${blockMargin} p-6 relative`}>
                             <div className="flex items-start gap-4">
                                 <div className="bg-amber-200 text-amber-800 rounded-lg p-2 shrink-0">
                                     <History className="w-5 h-5" />
@@ -128,7 +127,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
                     )}
 
                     {block.block_type === 'code_snippet' && (
-                        <div className={`break-inside-avoid rounded-lg bg-slate-900 border border-slate-800 overflow-hidden shadow-md ${blockMargin}`}>
+                        <div className={`rounded-lg bg-slate-900 border border-slate-800 overflow-hidden shadow-md ${blockMargin}`}>
                              <div className={`bg-slate-950 flex items-center gap-2 border-b border-slate-800 ${isPdfExport ? 'px-3 py-1.5' : 'px-4 py-2'}`}>
                                 <div className="flex gap-1.5">
                                     <div className="w-2.5 h-2.5 rounded-full bg-red-500/20"></div>
@@ -144,7 +143,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
                     )}
 
                     {block.block_type === 'formula' && (
-                        <div className={`break-inside-avoid flex justify-center ${blockMargin}`}>
+                        <div className={`flex justify-center ${blockMargin}`}>
                             <div className={`bg-white rounded-xl border-2 border-slate-100 shadow-[4px_4px_0px_rgba(0,0,0,0.05)] min-w-[60%] text-center relative px-8 py-6`}>
                                 <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white border border-slate-200 px-3 py-1 rounded-full text-[10px] font-bold text-slate-400 uppercase tracking-widest flex items-center gap-2">
                                     <Sigma className="w-3 h-3" /> Formula
@@ -157,7 +156,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
                     )}
 
                     {block.block_type === 'critical_thinking' && (
-                         <div className={`break-inside-avoid bg-emerald-50/30 rounded-xl border-l-4 border-emerald-500 ${blockMargin} ${isPdfExport ? 'p-4' : 'p-8'}`}>
+                         <div className={`bg-emerald-50/30 rounded-xl border-l-4 border-emerald-500 ${blockMargin} ${isPdfExport ? 'p-4' : 'p-8'}`}>
                             <div className="flex items-center gap-2 text-sm font-bold text-emerald-800 mb-3 uppercase tracking-wide">
                                 <BrainCircuit className="w-4 h-4" /> Critical Analysis
                             </div>
@@ -185,7 +184,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
                     <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest">Knowledge Check</h3>
                  </div>
                  <div className="grid grid-cols-1 gap-4">
-                    {data.activities.slice(0, isPdfExport ? 10 : 10).map((activity, idx) => (
+                    {data.activities.slice(0, 10).map((activity, idx) => (
                         <div key={idx} className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex gap-4 items-start break-inside-avoid`}>
                             <div className="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
                                 {idx + 1}

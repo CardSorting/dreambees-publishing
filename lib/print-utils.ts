@@ -29,7 +29,8 @@ const createSectionElement = (data: PrintSectionData, index: number): HTMLElemen
   sectionContainer.setAttribute('data-module-title', data.moduleTitle);
   sectionContainer.setAttribute('data-section-title', data.section.title);
   sectionContainer.setAttribute('data-section-index', index.toString());
-  // Basic page break rule for print
+  // Force a page break after each module/section
+  sectionContainer.style.breakAfter = 'page';
   sectionContainer.style.pageBreakAfter = 'always';
   return sectionContainer;
 };
@@ -46,50 +47,56 @@ const injectPrintStyles = () => {
       @media print {
         @page {
           size: A4 portrait;
-          margin: 0; /* Zero margin because LessonRenderer handles its own internal padding/size */
-          marks: none;
-        }
-        @page {
-          @top-right-corner { content: none; }
-          @top-right { content: none; }
-          @bottom-right-corner { content: none; }
-          @bottom-right { content: none; }
+          margin: 15mm; /* Add margin to the page itself for better browser handling */
         }
         
-        body {
+        html, body {
+          height: auto;
           margin: 0;
           padding: 0;
           background: white;
+        }
+
+        /* Utility Classes for Pagination */
+        .break-inside-avoid {
+          break-inside: avoid !important;
+          page-break-inside: avoid !important;
+        }
+        
+        .break-before-page {
+          break-before: page !important;
+          page-break-before: always !important;
+          margin-top: 0 !important; /* Reset margin so it starts clean at top of page */
+        }
+        
+        .break-after-page {
+          break-after: page !important;
+          page-break-after: always !important;
         }
 
         /* Typography Optimization */
         body, .education-page {
           font-family: "Georgia", "Times New Roman", "Times", serif;
           font-size: 11pt;
-          line-height: 1.65;
+          line-height: 1.5;
           color: #1a1a1a;
           text-rendering: optimizeLegibility;
           -webkit-font-smoothing: antialiased;
-          -moz-osx-font-smoothing: grayscale;
-          font-feature-settings: "kern" 1, "liga" 1, "onum" 1;
         }
         
         /* Color Accuracy */
         * {
           -webkit-print-color-adjust: exact !important;
           print-color-adjust: exact !important;
-          color-adjust: exact;
         }
         
         /* Layout Safety */
-        .education-page [data-block-type] {
-          page-break-inside: avoid;
-          break-inside: avoid;
-        }
-        
-        .education-page [data-section="content"] {
-          overflow: visible !important;
-          max-height: none !important;
+        .print-page {
+           display: block !important;
+           width: 100% !important;
+           height: auto !important;
+           overflow: visible !important;
+           margin-bottom: 0;
         }
 
         /* Hide everything else */
@@ -99,33 +106,23 @@ const injectPrintStyles = () => {
         
         #print-pdf-container {
             position: relative !important;
-            transform: none !important;
-            width: auto !important;
+            width: 100% !important;
             height: auto !important;
             overflow: visible !important;
+            display: block !important;
         }
       }
       
       @media screen {
-        /* Hide container from screen view but keep it renderable */
         #print-pdf-container {
           position: fixed;
           transform: translateX(-9999px);
           top: 0;
           left: 0;
-          width: 210mm; /* A4 Width */
+          width: 210mm;
           min-height: 100vh;
           z-index: -9999;
-          opacity: 1;
-          visibility: visible;
-          pointer-events: none;
           background: white;
-        }
-        
-        /* Ensure descendants are visible to React/Browser engine */
-        #print-pdf-container * {
-            visibility: visible !important;
-            opacity: 1 !important;
         }
       }
     `;
@@ -163,7 +160,6 @@ const waitForContentReady = async (): Promise<void> => {
     if (!printContainer) return;
 
     return new Promise((resolve) => {
-        // Safety timeout in case an image hangs
         const overallTimeout = setTimeout(() => {
             console.warn("Content wait timed out, proceeding...");
             resolve();
@@ -201,14 +197,10 @@ const waitForContentReady = async (): Promise<void> => {
     });
 };
 
-/**
- * Cleans up the DOM, React roots, and styles after printing.
- */
 const cleanup = () => {
     renderTimeouts.forEach(t => clearTimeout(t));
     renderTimeouts = [];
 
-    // Unmount all roots to prevent memory leaks
     for (let i = reactRoots.length - 1; i >= 0; i--) {
         const { root, container } = reactRoots[i];
         try {
@@ -228,7 +220,6 @@ const cleanup = () => {
     const style = document.getElementById('print-pdf-styles');
     if (style) style.remove();
     
-    // Restore original display of app
     Array.from(document.body.children).forEach((child) => {
         if (child.id !== 'print-pdf-container') {
              (child as HTMLElement).style.display = '';
@@ -236,25 +227,18 @@ const cleanup = () => {
     });
 };
 
-/**
- * Main entry point for PDF export.
- */
 export const exportToPDFViaPrint = async (
   sections: PrintSectionData[],
   options: PrintExportOptions
 ) => {
-    // Ensure clean state
     cleanup();
 
     try {
         injectPrintStyles();
 
-        // 1. Create Container
         printContainer = document.createElement('div');
         printContainer.id = 'print-pdf-container';
-        printContainer.setAttribute('data-export-timestamp', Date.now().toString());
         
-        // Hide Main App
         Array.from(document.body.children).forEach((child) => {
             if (child.id !== 'print-pdf-container') {
                 (child as HTMLElement).style.display = 'none';
@@ -267,7 +251,6 @@ export const exportToPDFViaPrint = async (
         docWrapper.className = 'print-document';
         printContainer.appendChild(docWrapper);
 
-        // 2. Render Loop (Sequential to save memory)
         options.onProgress("Preparing layout...", { current: 0, total: sections.length, percentage: 0 });
 
         for (let i = 0; i < sections.length; i++) {
@@ -280,37 +263,26 @@ export const exportToPDFViaPrint = async (
                 reactRoots.push({ root, container: sectionEl });
             } catch (e) {
                 console.error("Render failed for section " + i, e);
-                sectionEl.setAttribute('data-render-error', 'true');
             }
 
-            // Update Progress
             options.onProgress(`Rendering page ${i+1} of ${sections.length}...`, { 
                 current: i + 1, 
                 total: sections.length, 
                 percentage: Math.round(((i + 1) / sections.length) * 80)
             });
             
-            // Small delay to keep UI responsive and allow browser layout calc
             await new Promise(r => setTimeout(r, 50));
         }
 
-        // 3. Validation & Wait
         options.onProgress("Finalizing images and layout...");
         await waitForContentReady();
         
-        // Double RAF for frame stability
         await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
 
-        // 4. Print
         options.onProgress("Opening print dialog...");
-        // Use a small timeout to allow the browser to paint the final state before blocking with print dialog
         await new Promise(r => setTimeout(r, 500));
         
         window.print();
-
-        // 5. Cleanup
-        // We delay cleanup to ensure the print dialog has captured the DOM state.
-        // In many browsers, print() blocks, so this runs after close.
         setTimeout(cleanup, 1000);
 
     } catch (e) {
