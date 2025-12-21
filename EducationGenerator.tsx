@@ -57,6 +57,8 @@ export default function EducationGenerator() {
   const [currentStep, setCurrentStep] = useState(0);
   const [state, setState] = useState<EducationState>(MOCK_INITIAL_STATE);
   const [autoAdvance, setAutoAdvance] = useState(false);
+  const [isExportingPdf, setIsExportingPdf] = useState(false);
+  const printRef = useRef<HTMLDivElement>(null);
   
   // Import Modal State
   const [showImportModal, setShowImportModal] = useState(false);
@@ -230,13 +232,45 @@ export default function EducationGenerator() {
   };
 
   const safePrint = () => {
-      try {
-          window.print();
-      } catch (e) {
-          console.error("Print blocked:", e);
-          alert("Printing is disabled in this environment. Please run locally to export PDF.");
-      }
+      // Trigger PDF export flow instead of window.print()
+      setIsExportingPdf(true);
   };
+
+  // Effect to trigger html2pdf when isExportingPdf is true and ref is ready
+  useEffect(() => {
+      if (isExportingPdf && printRef.current) {
+          // Allow a brief timeout for React to fully render the hidden view
+          const timer = setTimeout(() => {
+              const element = printRef.current;
+              const opt = {
+                  margin: 10,
+                  filename: `${state.metadata.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'course'}.pdf`,
+                  image: { type: 'jpeg', quality: 0.98 },
+                  html2canvas: { scale: 2, useCORS: true, logging: false },
+                  jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+              };
+
+              // Use global html2pdf from script tag
+              const worker = (window as any).html2pdf;
+              
+              if (typeof worker === 'function') {
+                  worker().set(opt).from(element).save()
+                      .then(() => setIsExportingPdf(false))
+                      .catch((err: any) => {
+                          console.error("PDF Export Error:", err);
+                          alert("Failed to export PDF. Check console for details.");
+                          setIsExportingPdf(false);
+                      });
+              } else {
+                  console.error("html2pdf library not loaded globally");
+                  alert("PDF Library not loaded. Please refresh.");
+                  setIsExportingPdf(false);
+              }
+          }, 500);
+          
+          return () => clearTimeout(timer);
+      }
+  }, [isExportingPdf, state.metadata.title]);
 
   // Auto Advance Logic
   useEffect(() => {
@@ -551,7 +585,7 @@ export default function EducationGenerator() {
                      >
                         <RefreshCw className="w-3 h-3 mr-2" /> Regenerate
                      </Button>
-                     <Button size="sm" onClick={safePrint}>
+                     <Button size="sm" onClick={safePrint} isLoading={isExportingPdf}>
                         <Download className="w-3 h-3 mr-2" /> Export PDF
                      </Button>
                 </div>
@@ -712,27 +746,36 @@ export default function EducationGenerator() {
         )}
       </main>
 
-      {/* Print View Container - only visible when printing */}
-      <div className="print-only">
-         {/* We can iterate all sections that have content for a full course print */}
-         {state.chapters.map((chapter, cIdx) => (
-            <div key={chapter.id}>
-                {chapter.subsections.map((sub, sIdx) => (
-                    sub.generatedContent && (
-                        <div key={sub.id} style={{ pageBreakAfter: 'always' }}>
-                             <LessonRenderer 
-                                data={sub.generatedContent} 
-                                moduleTitle={chapter.title} 
-                                sectionNumber={sIdx + 1}
-                                styleId={state.selectedStyleId}
-                                isPdfExport={true}
-                             />
-                        </div>
-                    )
+      {/* Export View Container - rendered off-screen or visible during export */}
+      {isExportingPdf && (
+        <div className="fixed inset-0 z-[200] bg-white overflow-auto flex justify-center pt-8 pointer-events-none">
+            <div ref={printRef} className="w-fit bg-white">
+                {state.chapters.map((chapter, cIdx) => (
+                    <div key={chapter.id}>
+                        {chapter.subsections.map((sub, sIdx) => (
+                            sub.generatedContent && (
+                                <div key={sub.id} style={{ pageBreakAfter: 'always', marginBottom: '20px' }}>
+                                    <LessonRenderer 
+                                        data={sub.generatedContent} 
+                                        moduleTitle={chapter.title} 
+                                        sectionNumber={sIdx + 1}
+                                        styleId={state.selectedStyleId}
+                                        isPdfExport={true}
+                                    />
+                                </div>
+                            )
+                        ))}
+                    </div>
                 ))}
             </div>
-         ))}
-      </div>
+            {/* Loading Overlay for Export */}
+            <div className="fixed inset-0 bg-white/90 z-[201] flex flex-col items-center justify-center">
+                <Loader2 className="w-12 h-12 animate-spin text-blue-600 mb-4"/>
+                <h3 className="text-xl font-bold text-gray-900">Generating PDF...</h3>
+                <p className="text-gray-500">Please wait while we assemble your document.</p>
+            </div>
+        </div>
+      )}
       
       {/* Import Modal */}
       {showImportModal && (
