@@ -1,10 +1,11 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BookOpen, Layers, Image as ImageIcon, Printer, Plus, Trash2, Check, Loader2, Play, ChevronRight, FileText, Upload, X, CheckCircle2, RefreshCw, Download, Copy } from 'lucide-react';
+import { BookOpen, Layers, Image as ImageIcon, Printer, Plus, Trash2, Check, Loader2, Play, ChevronRight, FileText, Upload, X, CheckCircle2, RefreshCw, Download, Copy, AlertCircle } from 'lucide-react';
 import { Button } from './components/ui/Button';
 import { EducationState, Chapter, Subsection, EducationStyleId } from './types';
 import { EDUCATION_STYLES } from './constants';
 import { generateSectionContent, generateSectionImage } from './services/gemini';
 import { LessonRenderer } from './components/education/LessonRenderer';
+import { exportToPDFViaPrint, PrintSectionData } from './lib/print-utils';
 
 const STEPS = [
   { id: 'curriculum', label: 'Curriculum', icon: BookOpen },
@@ -57,9 +58,11 @@ export default function EducationGenerator() {
   const [currentStep, setCurrentStep] = useState(0);
   const [state, setState] = useState<EducationState>(MOCK_INITIAL_STATE);
   const [autoAdvance, setAutoAdvance] = useState(false);
-  const [isExportingPdf, setIsExportingPdf] = useState(false);
-  const printRef = useRef<HTMLDivElement>(null);
   
+  // Export State
+  const [isExporting, setIsExporting] = useState(false);
+  const [exportProgress, setExportProgress] = useState<{ message: string; percent: number }>({ message: '', percent: 0 });
+
   // Import Modal State
   const [showImportModal, setShowImportModal] = useState(false);
   const [importText, setImportText] = useState('');
@@ -231,46 +234,50 @@ export default function EducationGenerator() {
     }
   };
 
-  const safePrint = () => {
-      // Trigger PDF export flow instead of window.print()
-      setIsExportingPdf(true);
-  };
+  const handleExportPDF = async () => {
+      // Collect all valid sections
+      const sectionsToExport: PrintSectionData[] = [];
+      let totalIndex = 1;
 
-  // Effect to trigger html2pdf when isExportingPdf is true and ref is ready
-  useEffect(() => {
-      if (isExportingPdf && printRef.current) {
-          // Allow a brief timeout for React to fully render the hidden view
-          const timer = setTimeout(() => {
-              const element = printRef.current;
-              const opt = {
-                  margin: 10,
-                  filename: `${state.metadata.title.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'course'}.pdf`,
-                  image: { type: 'jpeg', quality: 0.98 },
-                  html2canvas: { scale: 2, useCORS: true, logging: false },
-                  jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
-              };
-
-              // Use global html2pdf from script tag
-              const worker = (window as any).html2pdf;
-              
-              if (typeof worker === 'function') {
-                  worker().set(opt).from(element).save()
-                      .then(() => setIsExportingPdf(false))
-                      .catch((err: any) => {
-                          console.error("PDF Export Error:", err);
-                          alert("Failed to export PDF. Check console for details.");
-                          setIsExportingPdf(false);
-                      });
-              } else {
-                  console.error("html2pdf library not loaded globally");
-                  alert("PDF Library not loaded. Please refresh.");
-                  setIsExportingPdf(false);
+      state.chapters.forEach(chapter => {
+          chapter.subsections.forEach(sub => {
+              if (sub.generatedContent) {
+                  sectionsToExport.push({
+                      moduleTitle: chapter.title,
+                      section: sub.generatedContent,
+                      sectionNumber: totalIndex++,
+                      styleId: state.selectedStyleId
+                  });
               }
-          }, 500);
-          
-          return () => clearTimeout(timer);
+          });
+      });
+
+      if (sectionsToExport.length === 0) {
+          alert("No generated content to export. Please generate at least one section.");
+          return;
       }
-  }, [isExportingPdf, state.metadata.title]);
+
+      setIsExporting(true);
+      setExportProgress({ message: 'Initializing export...', percent: 0 });
+
+      try {
+          await exportToPDFViaPrint(sectionsToExport, {
+              title: state.metadata.title,
+              onProgress: (msg, prog) => {
+                  setExportProgress({ 
+                      message: msg, 
+                      percent: prog ? prog.percentage : 0 
+                  });
+              }
+          });
+      } catch (e: any) {
+          console.error("Export Error:", e);
+          alert("Failed to export PDF: " + e.message);
+      } finally {
+          setIsExporting(false);
+          setExportProgress({ message: '', percent: 0 });
+      }
+  };
 
   // Auto Advance Logic
   useEffect(() => {
@@ -585,7 +592,7 @@ export default function EducationGenerator() {
                      >
                         <RefreshCw className="w-3 h-3 mr-2" /> Regenerate
                      </Button>
-                     <Button size="sm" onClick={safePrint} isLoading={isExportingPdf}>
+                     <Button size="sm" onClick={handleExportPDF} isLoading={isExporting}>
                         <Download className="w-3 h-3 mr-2" /> Export PDF
                      </Button>
                 </div>
@@ -746,33 +753,32 @@ export default function EducationGenerator() {
         )}
       </main>
 
-      {/* Export View Container - rendered off-screen or visible during export */}
-      {isExportingPdf && (
-        <div className="fixed inset-0 z-[200] bg-white overflow-auto flex justify-center pt-8 pointer-events-none">
-            <div ref={printRef} className="w-fit bg-white">
-                {state.chapters.map((chapter, cIdx) => (
-                    <div key={chapter.id}>
-                        {chapter.subsections.map((sub, sIdx) => (
-                            sub.generatedContent && (
-                                <div key={sub.id} style={{ pageBreakAfter: 'always', marginBottom: '20px' }}>
-                                    <LessonRenderer 
-                                        data={sub.generatedContent} 
-                                        moduleTitle={chapter.title} 
-                                        sectionNumber={sIdx + 1}
-                                        styleId={state.selectedStyleId}
-                                        isPdfExport={true}
-                                    />
-                                </div>
-                            )
-                        ))}
+      {/* Export Progress Overlay */}
+      {isExporting && (
+        <div className="fixed inset-0 z-[200] bg-white/95 flex flex-col items-center justify-center backdrop-blur-sm animate-in fade-in duration-300">
+            <div className="w-full max-w-md p-6 bg-white rounded-2xl shadow-2xl border border-blue-100 text-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 right-0 h-1.5 bg-blue-50">
+                    <div 
+                        className="h-full bg-blue-600 transition-all duration-300 ease-out"
+                        style={{ width: `${exportProgress.percent}%` }}
+                    />
+                </div>
+                
+                <div className="w-16 h-16 bg-blue-50 rounded-full flex items-center justify-center mx-auto mb-6">
+                    <Printer className="w-8 h-8 text-blue-600 animate-pulse" />
+                </div>
+                
+                <h3 className="text-xl font-bold text-gray-900 mb-2">Generating Document</h3>
+                <p className="text-gray-500 mb-6 font-medium">{exportProgress.message}</p>
+                
+                {exportProgress.percent >= 99 && (
+                    <div className="bg-amber-50 text-amber-800 text-xs p-3 rounded-lg flex items-start text-left gap-2 mb-2">
+                         <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                         <div>
+                             <strong>Tip:</strong> In the print dialog, uncheck "Headers and footers" for the best result.
+                         </div>
                     </div>
-                ))}
-            </div>
-            {/* Loading Overlay for Export */}
-            <div className="fixed inset-0 bg-white/90 z-[201] flex flex-col items-center justify-center">
-                <Loader2 className="w-12 h-12 animate-spin text-blue-600 mb-4"/>
-                <h3 className="text-xl font-bold text-gray-900">Generating PDF...</h3>
-                <p className="text-gray-500">Please wait while we assemble your document.</p>
+                )}
             </div>
         </div>
       )}

@@ -2,8 +2,6 @@ import { GoogleGenAI, Type, Schema } from "@google/genai";
 import { GEMINI_MODEL_TEXT, GEMINI_MODEL_IMAGE } from "../constants";
 import { EducationSection } from "../types";
 
-const apiKey = process.env.API_KEY || '';
-
 // Define the response schema for Gemini
 const activitySchema: Schema = {
   type: Type.OBJECT,
@@ -50,6 +48,7 @@ export const generateSectionContent = async (
   },
   contextImages: string[] = [] // Base64 strings
 ): Promise<EducationSection> => {
+  const apiKey = process.env.API_KEY || '';
   if (!apiKey) throw new Error("API Key missing");
 
   const ai = new GoogleGenAI({ apiKey });
@@ -94,6 +93,7 @@ export const generateSectionContent = async (
 };
 
 export const generateSectionImage = async (prompt: string): Promise<string> => {
+  const apiKey = process.env.API_KEY || '';
   if (!apiKey) throw new Error("API Key missing");
   const ai = new GoogleGenAI({ apiKey });
 
@@ -103,6 +103,12 @@ export const generateSectionImage = async (prompt: string): Promise<string> => {
         parts: [
             { text: prompt + " . Create a high quality academic diagram or illustration. White background, clean lines, professional style." }
         ]
+    },
+    config: {
+        imageConfig: {
+            aspectRatio: "16:9",
+            imageSize: "1K"
+        }
     }
   });
 
@@ -111,6 +117,7 @@ export const generateSectionImage = async (prompt: string): Promise<string> => {
   const candidates = response.candidates;
   if (!candidates || candidates.length === 0) throw new Error("No image generated");
 
+  // Iterate parts to find the image part
   const parts = candidates[0].content.parts;
   const imagePart = parts.find((p: any) => p.inlineData);
 
