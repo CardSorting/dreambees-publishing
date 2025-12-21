@@ -22,10 +22,10 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   const styleConfig = EDUCATION_STYLES[styleId];
 
   // Helper classes based on mode
-  // For PDF: Use min-h-[297mm] to ensure full page look for short content, but allow growth for long content.
-  // Use flex-col to push footer to bottom. Remove overflow-hidden.
+  // For PDF: Use block layout instead of flex to ensure standard browser pagination works correctly.
+  // We use break-before-page on specific sections to control flow.
   const containerClass = isPdfExport 
-    ? "w-[210mm] min-h-[297mm] bg-white text-black p-0 mx-auto relative flex flex-col print:h-auto print:overflow-visible" 
+    ? "w-[210mm] min-h-[297mm] bg-white text-black p-0 mx-auto relative block print:block print:overflow-visible" 
     : "w-[800px] min-h-[1100px] bg-white text-black mx-auto shadow-xl relative flex flex-col";
 
   const headerPadding = isPdfExport ? "pt-8 pb-6 px-14" : "pt-16 pb-10 px-14";
@@ -35,6 +35,11 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   const textSize = isPdfExport ? "text-[15px] leading-7" : "text-[17px] leading-8";
   const blockMargin = isPdfExport ? "my-4" : "my-8";
   const paddingStandard = isPdfExport ? "p-4" : "p-6";
+
+  // Content wrapper styles
+  const contentWrapperClass = isPdfExport 
+    ? `block ${contentPadding}` 
+    : `flex-1 flex flex-col ${contentPadding}`;
 
   return (
     <div className={containerClass}>
@@ -55,10 +60,10 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
       </header>
 
       {/* Content Area */}
-      <div className={`flex-1 flex flex-col ${contentPadding}`}>
+      <div className={contentWrapperClass}>
         
         {/* Main Visual */}
-        <div className={`w-full rounded-xl overflow-hidden bg-slate-50 border border-slate-100 shadow-sm group relative ${imageMargin}`}>
+        <div className={`w-full rounded-xl overflow-hidden bg-slate-50 border border-slate-100 shadow-sm group relative ${imageMargin} break-inside-avoid`}>
             {data.generatedImageUrl ? (
                 <>
                     <div className={`${isPdfExport ? 'max-h-[280px] p-8' : 'max-h-[500px] p-12'} flex items-center justify-center bg-white`}>
@@ -172,9 +177,9 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
             ))}
         </div>
 
-        {/* Activities Area - Only show if space permits or specific section */}
+        {/* Activities Area - Force page break before if exporting to PDF */}
         {data.activities.length > 0 && (
-            <div className={`border-t-2 border-slate-100 mt-auto pt-6 break-inside-avoid`}>
+            <div className={`border-t-2 border-slate-100 mt-8 pt-6 break-inside-avoid ${isPdfExport ? 'break-before-page' : ''}`}>
                  <div className="flex items-center gap-4 mb-4">
                     <div className="h-px bg-slate-200 w-16"></div>
                     <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest">Knowledge Check</h3>
@@ -200,7 +205,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
       </div>
 
       {/* Footer */}
-      <footer className="h-16 border-t border-slate-100 flex items-center justify-between px-14 bg-slate-50/50 text-slate-400 text-xs font-bold uppercase tracking-widest shrink-0 mt-auto print:mt-auto">
+      <footer className="h-16 border-t border-slate-100 flex items-center justify-between px-14 bg-slate-50/50 text-slate-400 text-xs font-bold uppercase tracking-widest shrink-0 print:mt-8 break-inside-avoid">
         <span>Academic Producer</span>
         <span>Page {sectionNumber}</span>
       </footer>
