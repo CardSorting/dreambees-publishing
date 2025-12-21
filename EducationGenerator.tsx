@@ -84,21 +84,45 @@ export default function EducationGenerator() {
     try {
         if (!importText.trim()) return;
         const json = JSON.parse(importText);
-        if (!Array.isArray(json)) throw new Error("Root must be an array of chapters");
+        
+        let newChapters: Chapter[] = [];
+        let newMetadata = { ...state.metadata };
 
-        const newChapters: Chapter[] = json.map((c: any) => ({
-            id: crypto.randomUUID(),
-            title: c.title || "Untitled Chapter",
-            subsections: (c.subsections || []).map((s: any) => ({
+        const parseChaptersList = (list: any[]) => {
+             return list.map((c: any) => ({
                 id: crypto.randomUUID(),
-                title: s.title || "Untitled Topic",
-                content_summary: s.content || s.content_summary || ""
-            }))
-        }));
+                title: c.title || "Untitled Chapter",
+                subsections: (c.subsections || []).map((s: any) => ({
+                    id: crypto.randomUUID(),
+                    title: s.title || "Untitled Topic",
+                    content_summary: s.content || s.content_summary || ""
+                }))
+            }));
+        };
+
+        if (Array.isArray(json)) {
+             // Legacy support: Array of chapters
+             newChapters = parseChaptersList(json);
+        } else if (typeof json === 'object' && json !== null) {
+            // New format: Object with metadata and chapters
+            const metaSource = json.metadata || json;
+            
+            if (metaSource.title) newMetadata.title = metaSource.title;
+            if (metaSource.subject) newMetadata.subject = metaSource.subject;
+            if (metaSource.targetAudience) newMetadata.targetAudience = metaSource.targetAudience;
+            if (metaSource.difficultyLevel) newMetadata.difficultyLevel = metaSource.difficultyLevel;
+
+            if (json.chapters && Array.isArray(json.chapters)) {
+                newChapters = parseChaptersList(json.chapters);
+            }
+        } else {
+             throw new Error("Invalid JSON structure. Must be an array of chapters or an object with metadata/chapters.");
+        }
 
         setState(prev => ({
             ...prev,
-            chapters: newChapters
+            metadata: newMetadata,
+            chapters: newChapters.length > 0 ? newChapters : prev.chapters
         }));
         setShowImportModal(false);
         setImportText('');
@@ -697,16 +721,24 @@ export default function EducationGenerator() {
                 <div className="p-8 flex-1 overflow-y-auto">
                     <div className="mb-6 bg-blue-50 text-blue-800 text-sm p-4 rounded-lg border border-blue-100 leading-relaxed">
                         <strong className="block mb-2 text-blue-900">Instructions:</strong>
-                        Paste a valid JSON array of chapters below. The structure should match the schema:
+                        Paste a valid JSON object including metadata and chapters. Example structure:
                         <pre className="mt-3 bg-white p-3 rounded border border-blue-200 text-xs font-mono text-slate-600 overflow-x-auto shadow-sm">
-{`[
-  {
-    "title": "Chapter Name",
-    "subsections": [
-      { "title": "Topic Title", "content": "Summary..." }
-    ]
-  }
-]`}
+{`{
+  "metadata": {
+    "title": "Introduction to React Patterns",
+    "subject": "Computer Science",
+    "targetAudience": "Intermediate Developers",
+    "difficultyLevel": "Intermediate"
+  },
+  "chapters": [
+    {
+      "title": "Chapter Name",
+      "subsections": [
+        { "title": "Topic Title", "content": "Summary..." }
+      ]
+    }
+  ]
+}`}
                         </pre>
                     </div>
                     
