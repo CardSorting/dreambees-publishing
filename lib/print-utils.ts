@@ -36,7 +36,6 @@ const createSectionElement = (data: PrintSectionData, index: number): HTMLElemen
 
 /**
  * Injects the specific CSS required for high-quality printing.
- * This overrides screen styles and ensures correct A4 layout.
  */
 const injectPrintStyles = () => {
     if (document.getElementById('print-pdf-styles')) return;
@@ -47,7 +46,7 @@ const injectPrintStyles = () => {
       @media print {
         @page {
           size: A4 portrait;
-          margin: 15mm 12mm 15mm 12mm;
+          margin: 0; /* Zero margin because LessonRenderer handles its own internal padding/size */
           marks: none;
         }
         @page {
@@ -319,20 +318,4 @@ export const exportToPDFViaPrint = async (
         cleanup();
         throw e;
     }
-};
-
-export const calculateConstraints = () => {
-    // A4 dimensions in pixels at 96 DPI
-    // 210mm x 297mm -> 794px x 1123px
-    // Margins (approx 20mm) -> ~75px
-    const MAX_HEIGHT = 1123;
-    const MARGIN = 75;
-    const CONTENT_WIDTH = 794 - (MARGIN * 2);
-    const CONTENT_HEIGHT = MAX_HEIGHT - (MARGIN * 2);
-    
-    return {
-        width: CONTENT_WIDTH,
-        height: CONTENT_HEIGHT,
-        maxWords: 1500
-    };
 };
