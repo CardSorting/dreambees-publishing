@@ -22,9 +22,11 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   const styleConfig = EDUCATION_STYLES[styleId];
 
   // Helper classes based on mode
+  // For PDF: Use min-h-[297mm] to ensure full page look for short content, but allow growth for long content.
+  // Use flex-col to push footer to bottom. Remove overflow-hidden.
   const containerClass = isPdfExport 
-    ? "w-[210mm] h-[297mm] bg-white text-black p-0 mx-auto overflow-hidden relative" // A4
-    : "w-[800px] min-h-[1100px] bg-white text-black mx-auto shadow-xl relative flex flex-col"; // Screen
+    ? "w-[210mm] min-h-[297mm] bg-white text-black p-0 mx-auto relative flex flex-col print:h-auto print:overflow-visible" 
+    : "w-[800px] min-h-[1100px] bg-white text-black mx-auto shadow-xl relative flex flex-col";
 
   const headerPadding = isPdfExport ? "pt-8 pb-6 px-14" : "pt-16 pb-10 px-14";
   const contentPadding = isPdfExport ? "px-14 pb-12" : "px-14 pb-20";
@@ -172,14 +174,14 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
 
         {/* Activities Area - Only show if space permits or specific section */}
         {data.activities.length > 0 && (
-            <div className={`border-t-2 border-slate-100 mt-auto pt-6`}>
+            <div className={`border-t-2 border-slate-100 mt-auto pt-6 break-inside-avoid`}>
                  <div className="flex items-center gap-4 mb-4">
                     <div className="h-px bg-slate-200 w-16"></div>
                     <h3 className="text-sm font-bold text-slate-400 uppercase tracking-widest">Knowledge Check</h3>
                  </div>
                  <div className="grid grid-cols-1 gap-4">
-                    {data.activities.slice(0, isPdfExport ? 2 : 10).map((activity, idx) => (
-                        <div key={idx} className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex gap-4 items-start`}>
+                    {data.activities.slice(0, isPdfExport ? 10 : 10).map((activity, idx) => (
+                        <div key={idx} className={`bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex gap-4 items-start break-inside-avoid`}>
                             <div className="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center shrink-0">
                                 {idx + 1}
                             </div>
@@ -198,7 +200,7 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
       </div>
 
       {/* Footer */}
-      <footer className="h-16 border-t border-slate-100 flex items-center justify-between px-14 bg-slate-50/50 text-slate-400 text-xs font-bold uppercase tracking-widest shrink-0 mt-auto">
+      <footer className="h-16 border-t border-slate-100 flex items-center justify-between px-14 bg-slate-50/50 text-slate-400 text-xs font-bold uppercase tracking-widest shrink-0 mt-auto print:mt-auto">
         <span>Academic Producer</span>
         <span>Page {sectionNumber}</span>
       </footer>
