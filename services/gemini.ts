@@ -42,14 +42,31 @@ export const generateSectionContent = async (
   title: string,
   summary: string,
   systemInstruction: string,
+  metadata: {
+    courseTitle: string;
+    subject: string;
+    targetAudience: string;
+    difficultyLevel: string;
+  },
   contextImages: string[] = [] // Base64 strings
 ): Promise<EducationSection> => {
   if (!apiKey) throw new Error("API Key missing");
 
   const ai = new GoogleGenAI({ apiKey });
 
-  // Prepare contents
-  const parts: any[] = [{ text: `Generate a single educational section titled "${title}".\nSource Material Summary: ${summary}` }];
+  // Prepare contents with rich context
+  const contextPrompt = `
+    Context:
+    - Course: "${metadata.courseTitle}"
+    - Subject: "${metadata.subject}"
+    - Target Audience: "${metadata.targetAudience}"
+    - Difficulty: "${metadata.difficultyLevel}"
+    
+    Task: Generate a single educational section titled "${title}".
+    Specific Topic/Summary provided by user: ${summary}
+  `;
+
+  const parts: any[] = [{ text: contextPrompt }];
   
   // Add context images if available
   contextImages.forEach(img => {
@@ -65,7 +82,7 @@ export const generateSectionContent = async (
     model: GEMINI_MODEL_TEXT,
     contents: { parts },
     config: {
-      systemInstruction: systemInstruction + "\n" + `Ensure the output is a valid JSON object matching the provided schema. The content must fit on one A4 page.`,
+      systemInstruction: systemInstruction + "\n" + `Ensure the output is a valid JSON object matching the provided schema. The content must fit on one A4 page. Adjust the complexity and tone to match the target audience and difficulty level provided.`,
       responseMimeType: "application/json",
       responseSchema: sectionSchema
     }

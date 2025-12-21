@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { BookOpen, Layers, Image as ImageIcon, Printer, Plus, Trash2, Check, Loader2, Play, ChevronRight, FileText, Upload, X, CheckCircle2, RefreshCw, Download } from 'lucide-react';
+import { BookOpen, Layers, Image as ImageIcon, Printer, Plus, Trash2, Check, Loader2, Play, ChevronRight, FileText, Upload, X, CheckCircle2, RefreshCw, Download, Copy } from 'lucide-react';
 import { Button } from './components/ui/Button';
 import { EducationState, Chapter, Subsection, EducationStyleId } from './types';
 import { EDUCATION_STYLES } from './constants';
@@ -35,6 +35,23 @@ const MOCK_INITIAL_STATE: EducationState = {
   activeSectionId: null,
   processingState: { isGenerating: false, currentStep: '', error: null }
 };
+
+const EXAMPLE_JSON_TEMPLATE = `{
+  "metadata": {
+    "title": "Introduction to React Patterns",
+    "subject": "Computer Science",
+    "targetAudience": "Intermediate Developers",
+    "difficultyLevel": "Intermediate"
+  },
+  "chapters": [
+    {
+      "title": "Chapter Name",
+      "subsections": [
+        { "title": "Topic Title", "content": "Summary..." }
+      ]
+    }
+  ]
+}`;
 
 export default function EducationGenerator() {
   const [currentStep, setCurrentStep] = useState(0);
@@ -155,6 +172,12 @@ export default function EducationGenerator() {
         sub.title,
         sub.content_summary,
         EDUCATION_STYLES[state.selectedStyleId].systemInstruction,
+        {
+            courseTitle: state.metadata.title,
+            subject: state.metadata.subject,
+            targetAudience: state.metadata.targetAudience,
+            difficultyLevel: state.metadata.difficultyLevel
+        },
         state.images
       );
 
@@ -204,6 +227,15 @@ export default function EducationGenerator() {
         processingState: { isGenerating: false, currentStep: '', error: e.message || 'Error occurred' }
       }));
     }
+  };
+
+  const safePrint = () => {
+      try {
+          window.print();
+      } catch (e) {
+          console.error("Print blocked:", e);
+          alert("Printing is disabled in this environment. Please run locally to export PDF.");
+      }
   };
 
   // Auto Advance Logic
@@ -519,7 +551,7 @@ export default function EducationGenerator() {
                      >
                         <RefreshCw className="w-3 h-3 mr-2" /> Regenerate
                      </Button>
-                     <Button size="sm" onClick={() => window.print()}>
+                     <Button size="sm" onClick={safePrint}>
                         <Download className="w-3 h-3 mr-2" /> Export PDF
                      </Button>
                 </div>
@@ -720,26 +752,16 @@ export default function EducationGenerator() {
                 
                 <div className="p-8 flex-1 overflow-y-auto">
                     <div className="mb-6 bg-blue-50 text-blue-800 text-sm p-4 rounded-lg border border-blue-100 leading-relaxed">
-                        <strong className="block mb-2 text-blue-900">Instructions:</strong>
-                        Paste a valid JSON object including metadata and chapters. Example structure:
-                        <pre className="mt-3 bg-white p-3 rounded border border-blue-200 text-xs font-mono text-slate-600 overflow-x-auto shadow-sm">
-{`{
-  "metadata": {
-    "title": "Introduction to React Patterns",
-    "subject": "Computer Science",
-    "targetAudience": "Intermediate Developers",
-    "difficultyLevel": "Intermediate"
-  },
-  "chapters": [
-    {
-      "title": "Chapter Name",
-      "subsections": [
-        { "title": "Topic Title", "content": "Summary..." }
-      ]
-    }
-  ]
-}`}
-                        </pre>
+                        <div className="flex justify-between items-start mb-2">
+                            <strong className="block text-blue-900">Instructions:</strong>
+                            <button 
+                                onClick={() => setImportText(EXAMPLE_JSON_TEMPLATE)}
+                                className="text-xs flex items-center gap-1 bg-white border border-blue-200 px-2 py-1 rounded hover:bg-blue-50 text-blue-700 font-bold transition-colors"
+                            >
+                                <Copy className="w-3 h-3"/> Paste Example Template
+                            </button>
+                        </div>
+                        Paste a valid JSON object including metadata and chapters.
                     </div>
                     
                     <textarea 
