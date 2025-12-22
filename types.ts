@@ -36,7 +36,6 @@ export interface EducationSection {
   title: string;
   learning_goal: string;
   content_blocks: EducationContentBlock[];
-  activities: EducationActivity[];
   visual_prompt: string;
   figure_caption: string;
   generatedImageUrl?: string;
@@ -44,14 +43,8 @@ export interface EducationSection {
 }
 
 export interface EducationContentBlock {
-  block_type: 'theory' | 'example' | 'diagram_desc' | 'historical_context' | 'code_snippet' | 'formula' | 'critical_thinking';
+  block_type: 'theory' | 'example' | 'code_snippet';
   content: string;
-}
-
-export interface EducationActivity {
-  activity_type: 'quiz' | 'discussion' | 'experiment' | 'coding_challenge' | 'essay_prompt';
-  instruction: string;
-  solution_key?: string;
 }
 
 export interface QueueItem {

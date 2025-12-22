@@ -5,20 +5,10 @@ import { EducationSection } from "../types";
 const apiKey = process.env.API_KEY || '';
 
 // Define the response schema for Gemini
-const activitySchema: Schema = {
-  type: Type.OBJECT,
-  properties: {
-    activity_type: { type: Type.STRING, enum: ['quiz', 'discussion', 'experiment', 'coding_challenge', 'essay_prompt'] },
-    instruction: { type: Type.STRING },
-    solution_key: { type: Type.STRING },
-  },
-  required: ['activity_type', 'instruction']
-};
-
 const contentBlockSchema: Schema = {
   type: Type.OBJECT,
   properties: {
-    block_type: { type: Type.STRING, enum: ['theory', 'example', 'diagram_desc', 'historical_context', 'code_snippet', 'formula', 'critical_thinking'] },
+    block_type: { type: Type.STRING, enum: ['theory', 'example', 'code_snippet'] },
     content: { type: Type.STRING },
   },
   required: ['block_type', 'content']
@@ -30,7 +20,6 @@ const sectionSchema: Schema = {
     title: { type: Type.STRING },
     learning_goal: { type: Type.STRING },
     content_blocks: { type: Type.ARRAY, items: contentBlockSchema },
-    activities: { type: Type.ARRAY, items: activitySchema },
     visual_prompt: { type: Type.STRING },
     figure_caption: { type: Type.STRING },
     layout_notes: { type: Type.STRING },
@@ -82,7 +71,7 @@ export const generateSectionContent = async (
     model: GEMINI_MODEL_TEXT,
     contents: { parts },
     config: {
-      systemInstruction: systemInstruction + "\n" + `Ensure the output is a valid JSON object matching the provided schema. The content must fit on one A4 page. Adjust the complexity and tone to match the target audience and difficulty level provided.`,
+      systemInstruction: systemInstruction + "\n" + `Ensure the output is a valid JSON object matching the provided schema. The content must fit on one A4 page. Focus on clarity, simplicity, and direct instruction. Avoid meta-commentary.`,
       responseMimeType: "application/json",
       responseSchema: sectionSchema
     }
