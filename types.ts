@@ -43,7 +43,7 @@ export interface EducationSection {
 }
 
 export interface EducationContentBlock {
-  block_type: 'theory' | 'example' | 'code_snippet';
+  block_type: 'theory';
   content: string;
 }
 

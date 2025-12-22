@@ -25,7 +25,7 @@ const MarkdownComponents: any = {
     code: ({node, inline, className, children, ...props}: any) => {
         return inline ? 
             <code className="bg-gray-100 px-1.5 py-0.5 rounded text-[0.9em] font-mono text-gray-700" {...props}>{children}</code> :
-            <div className="bg-gray-50 rounded p-4 font-mono text-sm overflow-x-auto my-4 text-gray-800">{children}</div>
+            <span className="font-mono text-sm text-gray-800 bg-gray-50 px-2 py-1 rounded">{children}</span>
     },
 };
 
@@ -47,7 +47,6 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
   const titleSize = isPdfExport ? "text-3xl mb-4" : "text-4xl mb-6";
   // Increased base text size slightly for better screen reading
   const textSize = isPdfExport ? "text-[12px] leading-relaxed" : "text-[18px] leading-8"; 
-  const blockMargin = isPdfExport ? "my-6" : "my-10";
 
   const contentWrapperClass = isPdfExport 
     ? `block ${contentPadding}` 
@@ -102,26 +101,6 @@ export const LessonRenderer: React.FC<LessonRendererProps> = ({
                     {block.block_type === 'theory' && (
                         <div className={`font-serif text-gray-800 ${textSize}`}>
                             <ReactMarkdown components={MarkdownComponents}>{block.content}</ReactMarkdown>
-                        </div>
-                    )}
-                    
-                    {block.block_type === 'example' && (
-                        <div className={`bg-slate-50 rounded-xl p-8 ${blockMargin}`}>
-                            <div className="flex items-center gap-2 mb-4">
-                                <span className="w-1.5 h-1.5 rounded-full bg-blue-500"></span>
-                                <span className="text-xs font-bold uppercase tracking-widest text-slate-500">Example</span>
-                            </div>
-                            <div className={`text-slate-800 font-sans leading-relaxed ${isPdfExport ? 'text-sm' : 'text-[16px]'}`}>
-                                <ReactMarkdown components={MarkdownComponents}>{block.content}</ReactMarkdown>
-                            </div>
-                        </div>
-                    )}
-
-                    {block.block_type === 'code_snippet' && (
-                        <div className={`bg-gray-900 rounded-lg overflow-hidden ${blockMargin} shadow-sm`}>
-                             <div className={`font-mono text-gray-100 leading-relaxed whitespace-pre-wrap ${isPdfExport ? 'p-4 text-xs' : 'p-6 text-sm'}`}>
-                                {block.content}
-                             </div>
                         </div>
                     )}
                 </div>

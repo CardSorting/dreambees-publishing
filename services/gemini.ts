@@ -8,7 +8,7 @@ const apiKey = process.env.API_KEY || '';
 const contentBlockSchema: Schema = {
   type: Type.OBJECT,
   properties: {
-    block_type: { type: Type.STRING, enum: ['theory', 'example', 'code_snippet'] },
+    block_type: { type: Type.STRING, enum: ['theory'] },
     content: { type: Type.STRING },
   },
   required: ['block_type', 'content']
@@ -71,7 +71,7 @@ export const generateSectionContent = async (
     model: GEMINI_MODEL_TEXT,
     contents: { parts },
     config: {
-      systemInstruction: systemInstruction + "\n" + `Ensure the output is a valid JSON object matching the provided schema. The content must fit on one A4 page. Focus on clarity, simplicity, and direct instruction. Avoid meta-commentary.`,
+      systemInstruction: systemInstruction + "\n" + `Ensure the output is a valid JSON object matching the provided schema. The content must fit on one A4 page. Focus strictly on clear, continuous theoretical explanation. Do not generate code snippets. Do not generate boxed examples.`,
       responseMimeType: "application/json",
       responseSchema: sectionSchema
     }
